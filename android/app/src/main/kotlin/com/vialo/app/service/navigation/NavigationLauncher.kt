@@ -83,11 +83,23 @@ object NavigationLauncher {
         return Intent(Intent.ACTION_VIEW, Uri.parse(url))
     }
 
-    /** Uber universal deep link. `pickup=my_location` lets Uber resolve the
-     *  caller's current location itself, so we don't need a GPS fix. The
-     *  `dropoff[formatted_address]` and `[nickname]` fields populate the
-     *  confirm screen — using the shortcut's stored address keeps the
-     *  field consistent with what we show elsewhere in-app. */
+    /** Uber universal deep link.
+     *
+     *  `pickup=my_location` lets Uber resolve the caller's current location
+     *  itself, so we don't need a GPS fix.
+     *
+     *  **Why we only send `formatted_address` for search-sourced shortcuts.**
+     *  When the shortcut came from pasted coordinates (placeId is blank),
+     *  the stored address is Nominatim's reverse-geocode guess — usually
+     *  the nearest road, not the actual house. If we forward that guess as
+     *  `dropoff[formatted_address]`, Uber re-geocodes the *string* in its
+     *  own database and snaps the dropoff pin to wherever *that* lookup
+     *  resolves, overriding the lat/lng we sent. By omitting the field for
+     *  coord-pasted shortcuts, Uber has nothing to re-geocode against and
+     *  respects the exact coordinates — which is what the user pasted in
+     *  the first place. Search-sourced shortcuts keep the address because
+     *  it's a real place Uber is likely to match correctly.
+     */
     private fun uberIntent(shortcut: Shortcut): Intent {
         val builder = Uri.parse("https://m.uber.com/ul/").buildUpon()
             .appendQueryParameter("action", "setPickup")
@@ -95,7 +107,8 @@ object NavigationLauncher {
             .appendQueryParameter("dropoff[latitude]", shortcut.latitude.toString())
             .appendQueryParameter("dropoff[longitude]", shortcut.longitude.toString())
             .appendQueryParameter("dropoff[nickname]", shortcut.label)
-        if (shortcut.address.isNotBlank()) {
+        val isSearchSourced = shortcut.placeId.isNotBlank()
+        if (isSearchSourced && shortcut.address.isNotBlank()) {
             builder.appendQueryParameter("dropoff[formatted_address]", shortcut.address)
         }
         return Intent(Intent.ACTION_VIEW, builder.build())
