@@ -47,6 +47,25 @@ class NominatimClient(
 
     suspend fun search(query: String, limit: Int = 5): List<PlaceResult> {
         if (query.length < 3) return emptyList()
+
+        // "lat, lng" pasted from Google Maps' Copy coordinates — Nominatim's
+        // /search endpoint treats coordinates as a text query and returns
+        // unrelated matches, so we short-circuit to /reverse and return a
+        // single exact-location result instead. The user gets the point
+        // they pasted, labelled with whatever reverse-geocode knows
+        // about it.
+        parseCoordinates(query)?.let { (lat, lng) ->
+            val label = reverse(lat, lng)
+            return listOf(
+                PlaceResult(
+                    placeId = "",
+                    displayName = label,
+                    latitude = lat,
+                    longitude = lng,
+                ),
+            )
+        }
+
         return try {
             val response: HttpResponse = http.get("$BASE_URL/search") {
                 parameter("q", query)
@@ -63,6 +82,22 @@ class NominatimClient(
             Log.w(TAG, "Search failed for '$query'", e)
             emptyList()
         }
+    }
+
+    /**
+     * Try to read [query] as `lat, lng` (or `lat lng`). Returns the parsed
+     * pair only when both numbers are in valid WGS-84 ranges, so a plain
+     * "40 40" query (text) doesn't masquerade as coordinates. Accepts a
+     * trailing `°`, a leading `+`, and any whitespace Google Maps' Copy
+     * coordinates string might include.
+     */
+    private fun parseCoordinates(query: String): Pair<Double, Double>? {
+        val match = COORD_REGEX.matchEntire(query.trim()) ?: return null
+        val lat = match.groupValues[1].toDoubleOrNull() ?: return null
+        val lng = match.groupValues[2].toDoubleOrNull() ?: return null
+        if (lat !in -90.0..90.0) return null
+        if (lng !in -180.0..180.0) return null
+        return lat to lng
     }
 
     /** Returns a short address label, or "lat, lng" as a last-resort fallback. */
@@ -140,6 +175,21 @@ class NominatimClient(
         const val BASE_URL = "https://nominatim.openstreetmap.org"
         const val DEFAULT_USER_AGENT = "Vialo/2.0 (android; contact@vialo.app)"
         const val TAG = "NominatimClient"
+
+        /**
+         * Matches a coordinate pair the way Google Maps' Copy coordinates
+         * formats it, with some tolerance:
+         *   - optional leading `+` / `-` sign on each number
+         *   - optional trailing degree symbol
+         *   - comma or whitespace separator (one or the other)
+         *   - optional surrounding whitespace
+         *
+         * Range validation happens after the match in [parseCoordinates]
+         * so a plain "40 40" doesn't masquerade as coordinates.
+         */
+        private val COORD_REGEX = Regex(
+            """^([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*[,\s]\s*([+-]?\d{1,3}(?:\.\d+)?)\s*°?$""",
+        )
     }
 }
 
