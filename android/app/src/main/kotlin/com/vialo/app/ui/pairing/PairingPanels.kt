@@ -86,7 +86,8 @@ fun CareePanel(
     LaunchedEffect(status) {
         when (val s = status) {
             is PairingViewModel.Status.Unpaired -> {
-                snackbar.showSnackbar("Helper removed")
+                // "Removed X" comes from the global UiFeedback bus with the
+                // helper's name; local snackbar would double up.
                 vm.ackStatus()
             }
             is PairingViewModel.Status.Error -> {
@@ -107,9 +108,9 @@ fun CareePanel(
             if (state.inbox.isEmpty() && state.asCaree.isEmpty()) {
                 EmptyState(
                     icon = Icons.Outlined.Favorite,
-                    title = "No helpers yet",
-                    body = "A family member or friend can help you keep your " +
-                        "places up to date. Tap \"Add a helper\" to start.",
+                    title = "You've got this on your own",
+                    body = "If you'd like some help managing your places, " +
+                        "tap Add a helper to send someone a 6-digit code.",
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -217,10 +218,9 @@ fun CarerPanel(
         if (state.asCarer.isEmpty()) {
             EmptyState(
                 icon = Icons.Outlined.SupervisorAccount,
-                title = "You're not helping anyone yet",
-                body = "Ask the person you want to help to open Vialo, turn on " +
-                    "Caree mode in Settings, then tap \"Add a helper\" on their " +
-                    "Caree tab to read you a 6-digit code.",
+                title = "Ready to help someone?",
+                body = "Ask them for their 6-digit code, then tap Help " +
+                    "someone below to enter it.",
                 modifier = Modifier.weight(1f),
             )
         } else {

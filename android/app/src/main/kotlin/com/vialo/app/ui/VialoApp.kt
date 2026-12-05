@@ -2,6 +2,11 @@ package com.vialo.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -9,7 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -96,6 +103,30 @@ fun VialoApp(
                         currentRoute != Destinations.ONBOARDING &&
                         currentRoute != Destinations.ACCEPT_INVITE_ROUTE
 
+                    // Root-level snackbar so success messages posted from a
+                    // ViewModel outlive the screen they were posted from —
+                    // e.g. "Saved Mom's place" fires while Add is popping
+                    // back to Home. Collector runs against the UiFeedback
+                    // bus on the Graph.
+                    val snackbarHost = remember { SnackbarHostState() }
+                    LaunchedEffect(graph) {
+                        graph.uiFeedback.messages.collect { msg ->
+                            val result = snackbarHost.showSnackbar(
+                                message = msg.text,
+                                actionLabel = msg.actionLabel,
+                                withDismissAction = msg.actionLabel == null,
+                                duration = if (msg.actionLabel != null) {
+                                    SnackbarDuration.Long
+                                } else {
+                                    SnackbarDuration.Short
+                                },
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                msg.onAction?.invoke()
+                            }
+                        }
+                    }
+
                     Box(modifier = Modifier.fillMaxSize()) {
                         VialoNavHost(
                             startDestination = if (seen) Destinations.HOME else Destinations.ONBOARDING,
@@ -107,6 +138,12 @@ fun VialoApp(
                                 onSkip = { pendingId -> skipped = skipped + pendingId },
                             )
                         }
+                        SnackbarHost(
+                            hostState = snackbarHost,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 16.dp),
+                        )
                     }
                 }
             }

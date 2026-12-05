@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vialo.app.data.Graph
+import com.vialo.app.data.feedback.FeedbackMessage
 import com.vialo.app.data.model.ExpiryOption
 import com.vialo.app.data.model.Shortcut
 import com.vialo.app.data.model.TransportMode
@@ -142,7 +143,10 @@ class AddShortcutViewModel(
                 transportMode = s.transportMode,
             )
             runCatching { store.update(updated) }.fold(
-                onSuccess = { _state.update { it.copy(isSaving = false, savedShortcutId = updated.id) } },
+                onSuccess = {
+                    graph.uiFeedback.post(FeedbackMessage("Saved \"${updated.label}\""))
+                    _state.update { it.copy(isSaving = false, savedShortcutId = updated.id) }
+                },
                 onFailure = { e ->
                     Log.w(TAG, "update() failed", e)
                     _state.update { it.copy(isSaving = false, error = e.message ?: "Couldn't save.") }
@@ -169,7 +173,10 @@ class AddShortcutViewModel(
             transportMode = _state.value.transportMode,
         )
         runCatching { store.add(shortcut) }.fold(
-            onSuccess = { _state.update { it.copy(isSaving = false, savedShortcutId = shortcut.id) } },
+            onSuccess = {
+                graph.uiFeedback.post(FeedbackMessage("Saved \"${shortcut.label}\""))
+                _state.update { it.copy(isSaving = false, savedShortcutId = shortcut.id) }
+            },
             onFailure = { e ->
                 Log.w(TAG, "add() failed", e)
                 _state.update { it.copy(isSaving = false, error = e.message ?: "Couldn't save.") }

@@ -3,6 +3,7 @@ package com.vialo.app.ui.pairing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vialo.app.data.Graph
+import com.vialo.app.data.feedback.FeedbackMessage
 import com.vialo.app.data.pairing.ApiResult
 import com.vialo.app.data.pairing.PairingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +18,7 @@ import kotlinx.coroutines.launch
  * transient status (last action's outcome). UI surfaces the repository's
  * State for lists + this VM's status for actions/errors.
  */
-class PairingViewModel(graph: Graph) : ViewModel() {
+class PairingViewModel(private val graph: Graph) : ViewModel() {
     private val repo = graph.pairingRepository
 
     val state: StateFlow<PairingRepository.State> = repo.state
@@ -55,9 +56,22 @@ class PairingViewModel(graph: Graph) : ViewModel() {
 
     fun acceptInvite(pendingId: String, onAccepted: (String) -> Unit = {}) {
         viewModelScope.launch {
+            // Look up the invite BEFORE the accept call so the friendly
+            // display name is still around after the repo prunes the row
+            // from state.inbox on success.
+            val invite = repo.state.value.inbox.firstOrNull { it.pendingId == pendingId }
             _status.value = Status.Working
             _status.value = when (val r = repo.accept(pendingId)) {
-                is ApiResult.Success -> { onAccepted(r.value); Status.Accepted }
+                is ApiResult.Success -> {
+                    onAccepted(r.value)
+                    val by = invite?.carerDisplayName?.takeIf { it.isNotBlank() }
+                    graph.uiFeedback.post(
+                        FeedbackMessage(
+                            text = if (by != null) "You're now helped by $by" else "Request accepted",
+                        ),
+                    )
+                    Status.Accepted
+                }
                 is ApiResult.Failure -> Status.Error(r.message)
             }
         }
@@ -67,7 +81,11 @@ class PairingViewModel(graph: Graph) : ViewModel() {
         viewModelScope.launch {
             _status.value = Status.Working
             _status.value = when (val r = repo.reject(pendingId)) {
-                is ApiResult.Success -> { onRejected(); Status.Rejected }
+                is ApiResult.Success -> {
+                    onRejected()
+                    graph.uiFeedback.post(FeedbackMessage("Rejected the request"))
+                    Status.Rejected
+                }
                 is ApiResult.Failure -> Status.Error(r.message)
             }
         }
@@ -84,7 +102,15 @@ class PairingViewModel(graph: Graph) : ViewModel() {
         viewModelScope.launch {
             _status.value = Status.Working
             _status.value = when (val r = repo.redeem(code, carerDisplayName, careeDisplayName)) {
-                is ApiResult.Success -> { onRedeemed(); Status.Redeemed }
+                is ApiResult.Success -> {
+                    onRedeemed()
+                    graph.uiFeedback.post(
+                        FeedbackMessage(
+                            "Sent to $careeDisplayName. Waiting for them to accept.",
+                        ),
+                    )
+                    Status.Redeemed
+                }
                 is ApiResult.Failure -> Status.Error(r.message)
             }
         }
@@ -94,9 +120,22 @@ class PairingViewModel(graph: Graph) : ViewModel() {
 
     fun unpair(pairId: String, onDone: () -> Unit = {}) {
         viewModelScope.launch {
+            // Capture the "other" name pre-call for a friendlier snackbar.
+            // Look at both role lists — same pair id appears in exactly one.
+            val state = repo.state.value
+            val other = state.asCaree.firstOrNull { it.id == pairId }?.otherDisplayName
+                ?: state.asCarer.firstOrNull { it.id == pairId }?.otherDisplayName
             _status.value = Status.Working
             _status.value = when (val r = repo.unpair(pairId)) {
-                is ApiResult.Success -> { onDone(); Status.Unpaired }
+                is ApiResult.Success -> {
+                    onDone()
+                    graph.uiFeedback.post(
+                        FeedbackMessage(
+                            if (!other.isNullOrBlank()) "Removed $other" else "Pair removed",
+                        ),
+                    )
+                    Status.Unpaired
+                }
                 is ApiResult.Failure -> Status.Error(r.message)
             }
         }

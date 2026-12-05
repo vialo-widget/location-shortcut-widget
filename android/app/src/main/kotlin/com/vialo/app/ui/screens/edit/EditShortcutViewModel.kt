@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vialo.app.data.Graph
+import com.vialo.app.data.feedback.FeedbackMessage
 import com.vialo.app.data.model.ExpiryOption
 import com.vialo.app.data.model.Shortcut
 import com.vialo.app.data.model.TransportMode
@@ -142,7 +143,10 @@ class EditShortcutViewModel(
                 store.update(updated)
             }
             result.fold(
-                onSuccess = { _state.update { it.copy(isSaving = false, closed = true) } },
+                onSuccess = {
+                    graph.uiFeedback.post(FeedbackMessage("Updated \"${updated.label}\""))
+                    _state.update { it.copy(isSaving = false, closed = true) }
+                },
                 onFailure = { e ->
                     Log.w(TAG, "replace failed", e)
                     _state.update { it.copy(isSaving = false) }
@@ -157,7 +161,16 @@ class EditShortcutViewModel(
         val original = _state.value.original ?: return
         viewModelScope.launch {
             runCatching { store.delete(original.id) }.fold(
-                onSuccess = { _state.update { it.copy(closed = true) } },
+                onSuccess = {
+                    graph.uiFeedback.post(
+                        FeedbackMessage(
+                            text = "Deleted \"${original.label}\"",
+                            actionLabel = "Undo",
+                            onAction = { store.add(original) },
+                        ),
+                    )
+                    _state.update { it.copy(closed = true) }
+                },
                 onFailure = { e -> Log.w(TAG, "delete() failed", e) },
             )
         }
@@ -176,7 +189,10 @@ class EditShortcutViewModel(
             transportMode = s.transportMode,
         )
         runCatching { store.update(updated) }.fold(
-            onSuccess = { _state.update { it.copy(isSaving = false, closed = true) } },
+            onSuccess = {
+                graph.uiFeedback.post(FeedbackMessage("Updated \"${updated.label}\""))
+                _state.update { it.copy(isSaving = false, closed = true) }
+            },
             onFailure = { e ->
                 Log.w(TAG, "update() failed", e)
                 _state.update { it.copy(isSaving = false) }

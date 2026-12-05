@@ -66,7 +66,9 @@ fun EnterCodeScreen(
     LaunchedEffect(status) {
         when (val s = status) {
             is PairingViewModel.Status.Redeemed -> {
-                snackbar.showSnackbar("Sent. Waiting for them to accept.")
+                // Success snackbar comes from the global UiFeedback bus so
+                // it survives the popBackStack — showing it here would flash
+                // and disappear.
                 vm.ackStatus()
                 onDone()
             }

@@ -229,9 +229,9 @@ private fun MyLocationsTab(
 
             state.shortcuts.isEmpty() -> EmptyState(
                 icon = Icons.Outlined.Place,
-                title = "No places yet",
-                body = "Tap \"Add shortcut\" below to save your first place. " +
-                    "One tap from your home screen, you're on your way.",
+                title = "Ready when you are",
+                body = "Save a place you go to often — home, work, your " +
+                    "favourite café — and get there in one tap.",
                 modifier = Modifier.weight(1f).fillMaxSize(),
             )
 

@@ -2,6 +2,7 @@ package com.vialo.app.data
 
 import android.content.Context
 import com.vialo.app.data.db.VialoDatabase
+import com.vialo.app.data.feedback.UiFeedback
 import com.vialo.app.data.migration.WidgetPrefsImporter
 import com.vialo.app.data.pairing.DeviceIdentity
 import com.vialo.app.data.pairing.PairingRepository
@@ -44,6 +45,12 @@ class Graph(context: Context) {
         com.vialo.app.service.widget.WidgetMirror(appContext)
     }
     val pendingShortcutHolder: PendingShortcutHolder by lazy { PendingShortcutHolder() }
+
+    /** Process-wide bus for one-shot user-facing feedback (snackbars) that
+     *  needs to survive screen navigation. Emissions happen on
+     *  [pairingScope]; the app-level SnackbarHost in [com.vialo.app.ui.VialoApp]
+     *  collects and renders them. */
+    val uiFeedback: UiFeedback by lazy { UiFeedback(pairingScope) }
 
     // ─── Paired-device sync (carer-caree feature) ──────────────────────────
     val deviceIdentity: DeviceIdentity by lazy { DeviceIdentity(appContext) }

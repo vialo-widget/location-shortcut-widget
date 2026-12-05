@@ -113,10 +113,9 @@ fun HelpingCareeScreen(
 
                 state.shortcuts.isEmpty() -> EmptyState(
                     icon = Icons.Outlined.Place,
-                    title = "No places yet",
-                    body = "Tap \"Add shortcut\" to save a place for " +
-                        "${state.careeDisplayName ?: "them"}. " +
-                        "It will appear on their Vialo right away.",
+                    title = "Nothing here yet",
+                    body = "When ${state.careeDisplayName ?: "they"} save a " +
+                        "place — or you add one below — it'll show up here.",
                     modifier = Modifier.weight(1f).fillMaxSize(),
                 )
 

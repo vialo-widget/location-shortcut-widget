@@ -3,6 +3,7 @@ package com.vialo.app.ui.screens.carer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vialo.app.data.Graph
+import com.vialo.app.data.feedback.FeedbackMessage
 import com.vialo.app.data.model.Shortcut
 import com.vialo.app.data.model.toDomain
 import com.vialo.app.data.pairing.ApiResult
@@ -97,9 +98,20 @@ class HelpingCareeViewModel(
     fun deleteShortcut(id: String) {
         viewModelScope.launch {
             val previous = _ui.value.shortcuts
+            val removed = previous.firstOrNull { it.id == id } ?: return@launch
             _ui.update { it.copy(shortcuts = previous.filterNot { s -> s.id == id }) }
             try {
                 store.delete(id)
+                graph.uiFeedback.post(
+                    FeedbackMessage(
+                        text = "Deleted \"${removed.label}\"",
+                        actionLabel = "Undo",
+                        // Reinsert via the same store so the caree's snapshot
+                        // is PATCHed back to its pre-delete state; caree gets
+                        // the FCM auto-apply just like any other edit.
+                        onAction = { store.add(removed) },
+                    ),
+                )
             } catch (e: RemoteStoreException) {
                 _ui.update {
                     it.copy(

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vialo.app.data.Graph
+import com.vialo.app.data.feedback.FeedbackMessage
 import com.vialo.app.data.model.Shortcut
 import com.vialo.app.service.navigation.NavigationLauncher
 import com.vialo.app.service.sharing.ShareService
@@ -51,6 +52,19 @@ class HomeViewModel(private val graph: Graph) : ViewModel() {
         viewModelScope.launch {
             graph.shortcutRepository.delete(shortcut.id)
             graph.expiryNotifier.cancel(shortcut.id)
+            // Undo replays exactly what we removed — the Room DAO uses
+            // REPLACE conflict strategy, so re-inserting by id restores
+            // the row cleanly and the widget mirror picks it up.
+            graph.uiFeedback.post(
+                FeedbackMessage(
+                    text = "Deleted \"${shortcut.label}\"",
+                    actionLabel = "Undo",
+                    onAction = {
+                        graph.shortcutRepository.add(shortcut)
+                        graph.expiryNotifier.schedule(shortcut)
+                    },
+                ),
+            )
         }
     }
 
