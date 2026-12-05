@@ -213,25 +213,28 @@ class ShortcutWidgetProvider : AppWidgetProvider() {
                     val label = shortcut.optString("label")
                     val address = shortcut.optString("address")
                     val placeId = shortcut.optString("placeId")
-                    val builder = Uri.parse("https://m.uber.com/ul/").buildUpon()
-                        .appendQueryParameter("action", "setPickup")
-                        .appendQueryParameter("pickup", "my_location")
-                        .appendQueryParameter("dropoff[latitude]", lat.toString())
-                        .appendQueryParameter("dropoff[longitude]", lng.toString())
-                    if (label.isNotBlank()) {
-                        builder.appendQueryParameter("dropoff[nickname]", label)
+                    // URL built by hand so the bracketed parameter names
+                    // stay literal — Uber's parser treats `%5Blatitude%5D`
+                    // as a different key and silently drops lat/lng,
+                    // which is why pins landed off. See
+                    // NavigationLauncher.uberIntent for the full writeup.
+                    val params = buildList {
+                        add("action" to "setPickup")
+                        add("pickup" to "my_location")
+                        add("dropoff[latitude]" to lat.toString())
+                        add("dropoff[longitude]" to lng.toString())
+                        if (label.isNotBlank()) {
+                            add("dropoff[nickname]" to label)
+                        }
+                        val isSearchSourced = placeId.isNotBlank()
+                        if (isSearchSourced && address.isNotBlank()) {
+                            add("dropoff[formatted_address]" to address)
+                        }
                     }
-                    // Only forward the address when the shortcut came from a
-                    // real search hit (non-empty placeId). Coord-pasted
-                    // shortcuts carry a reverse-geocode guess here that
-                    // Uber would re-geocode in its own database and snap
-                    // the dropoff away from the actual lat/lng — see
-                    // NavigationLauncher.uberIntent for the full rationale.
-                    val isSearchSourced = placeId.isNotBlank()
-                    if (isSearchSourced && address.isNotBlank()) {
-                        builder.appendQueryParameter("dropoff[formatted_address]", address)
+                    val query = params.joinToString("&") { (k, v) ->
+                        "$k=${Uri.encode(v)}"
                     }
-                    Intent(Intent.ACTION_VIEW, builder.build())
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://m.uber.com/ul/?$query"))
                 }
             }
             return PendingIntent.getActivity(
